@@ -8,6 +8,16 @@ mkdir -p "$BRAINROT_HOME"
 echo '{}' >"$BRAINROT_HOME/log.jsonl"
 trap '"$root/plugin/bin/brainrot" off' EXIT
 
+# mpv запускается через обёртку с журналом: если он упадёт, будет видно почему.
+real=$(command -v mpv)
+mkdir "$BRAINROT_HOME/path"
+cat >"$BRAINROT_HOME/path/mpv" <<END
+#!/bin/sh
+exec "$real" --log-file="$BRAINROT_HOME/mpv-\$\$.log" "\$@"
+END
+chmod +x "$BRAINROT_HOME/path/mpv"
+export PATH="$BRAINROT_HOME/path:$PATH"
+
 # Без аргументов, как у Codex.
 event() {
     printf '{"session_id":"%s","transcript_path":"%s","hook_event_name":"%s"}' \
@@ -20,6 +30,11 @@ expect() {
         sleep 1
     done
     echo "FAIL: $2: окон $count, ожидалось $1" >&2
+    echo "плеер: $(pgrep -fl 'brainrot.* play' || echo 'не запущен')" >&2
+    for log in "$BRAINROT_HOME"/mpv-*.log; do
+        echo "--- $log" >&2
+        tail -n 40 "$log" >&2
+    done
     exit 1
 }
 
