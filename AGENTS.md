@@ -60,5 +60,5 @@
 - `plugin/hooks/hooks.json` общий: Claude Code берёт `command` + `args`, Codex на Windows — `commandWindows` (PowerShell). Не добавлять событие `Interrupt`: Claude Code 2.1.212 из-за него отвергает весь файл. Прерывание ловится по журналу сессии.
 - Плеер запускать только без наследования дескрипторов (`CreateProcessW`), иначе Codex ждёт хук до таймаута.
 - Фрагментированный MP4 (так отдаёт YouTube) грузит в Media Foundation целое ядро, поэтому `brainrot add` перепаковывает его через ffmpeg.
-- Данные пользователя: `~/.brainrot`, не AppData. В репозиторий скачанные ролики не класть.
+- Данные пользователя: `~/.brainrot`, не AppData. Видео в репозиторий не класть: подборка — это список ID в `src/pack.txt`, её ставит `brainrot add` (в чате или терминале). Исключение — гости в `plugin/special`.
 - GitHub Actions: обязательный `Windows checks`. Изменения в `main` проходят через PR с актуальной базой и успешным CI. Squash automerge разрешён.

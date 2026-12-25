@@ -51,10 +51,17 @@ pub fn start(message: &Message) {
     if send(message) {
         return;
     }
+    launch(&["play", &message.verb, &message.session, &message.transcript, &message.host.to_string()]);
+}
+
+/// Запускает ещё один `brainrot`, который переживёт хук.
+pub fn launch(args: &[&str]) {
     let Ok(exe) = std::env::current_exe() else { return };
     let quote = |text: &str| format!("\"{}\"", text.replace('"', ""));
-    let host = message.host.to_string();
-    let line = [&exe.to_string_lossy(), "play", &message.verb, &message.session, &message.transcript, &host].map(quote).join(" ");
+    let mut line = quote(&exe.to_string_lossy());
+    for arg in args {
+        line += &format!(" {}", quote(arg));
+    }
     let folder = HSTRING::from(exe.parent().unwrap_or(&exe));
     // Хук могут запускать внутри job object, который убивают вместе с хуком.
     for flags in [CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW] {

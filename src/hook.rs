@@ -4,6 +4,7 @@
 //! ничего не пишется (вывод UserPromptSubmit попал бы в контекст модели).
 
 use crate::{
+    clips,
     config,
     message::Message,
     platform::{host, ipc},
@@ -20,14 +21,15 @@ pub fn run() {
     let (event, session) = (field("hook_event_name"), field("session_id"));
 
     if event == "UserPromptSubmit" {
+        if asks_to_add(&field("prompt")) {
+            return block(&add());
+        }
         if let Some(on) = toggle(&field("prompt")) {
             if !on {
                 ipc::send(&Message::new("quit", "", ""));
             }
             if config::set_enabled(on).is_ok() {
-                // Блокируем промпт: переключение не тратит токены.
-                let state = if on { "on" } else { "off" };
-                println!(r#"{{"decision":"block","reason":"brainrot: {state}"}}"#);
+                block(if on { "on" } else { "off" });
             }
             return;
         }
@@ -36,12 +38,51 @@ pub fn run() {
         return;
     }
     let Some(verb) = verb(&event) else { return };
+    if verb == "start" && clips::library().is_empty() {
+        // Показывается человеку, в контекст модели не попадает.
+        if !clips::adding() {
+            let why = clips::last_failure().map(|text| format!(" ({text})")).unwrap_or_default();
+            println!(r#"{{"systemMessage":"brainrot: роликов пока нет{}. Напиши в чат: brainrot add"}}"#, plain(&why));
+        }
+        return;
+    }
     let message = Message::new(verb, &session, &field("transcript_path"));
     if verb == "start" {
         ipc::start(&message.with_host(host::find()));
     } else {
         ipc::send(&message);
     }
+}
+
+/// Останавливает промпт с ответом человеку: команды плагина не тратят токены.
+fn block(reason: &str) {
+    println!(r#"{{"decision":"block","reason":"brainrot: {}"}}"#, plain(reason));
+}
+
+/// Убирает всё, что сломало бы строку JSON.
+fn plain(text: &str) -> String {
+    text.chars().map(|c| if c == '"' || c == '\\' || c.is_control() { ' ' } else { c }).collect()
+}
+
+fn asks_to_add(prompt: &str) -> bool {
+    prompt.trim().eq_ignore_ascii_case("brainrot add")
+}
+
+/// Запускает загрузку подборки в фоне.
+fn add() -> String {
+    let (missing, total) = (clips::missing().len(), clips::pack().count());
+    if clips::adding() {
+        return format!("уже качаю, готово {} из {total}", total - missing);
+    }
+    if missing == 0 {
+        return format!("вся подборка на месте, роликов: {total}");
+    }
+    if let Err(error) = clips::check_downloader() {
+        return error.to_string();
+    }
+    ipc::launch(&["add"]);
+    let retry = if clips::last_failure().is_some() { "прошлая загрузка не удалась, пробую снова: " } else { "" };
+    format!("{retry}качаю подборку в фоне, осталось {missing} из {total}. Прогресс: напиши brainrot add ещё раз")
 }
 
 fn toggle(prompt: &str) -> Option<bool> {
@@ -141,6 +182,13 @@ mod tests {
         for json in ["", "{", r#"{"session_id":"#, r#"{"session_id":"abc"#, r#"{"session_id":"\u12"#] {
             assert_eq!(top_level_string(json, "session_id"), None);
         }
+    }
+
+    #[test]
+    fn only_exact_prompt_adds() {
+        assert!(asks_to_add(" Brainrot add\n"));
+        assert!(!asks_to_add("brainrot add soap"));
+        assert!(!asks_to_add("объясни brainrot add"));
     }
 
     #[test]

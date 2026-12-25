@@ -6,6 +6,11 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 export BRAINROT_HOME="${TMPDIR:-/tmp}/brainrot-smoke-$$"
 mkdir -p "$BRAINROT_HOME"
 echo '{}' >"$BRAINROT_HOME/log.jsonl"
+# В плагине роликов нет, рисуем свои.
+mkdir "$BRAINROT_HOME/clips"
+for color in red green blue yellow orange; do
+    ffmpeg -v error -f lavfi -i "color=$color:s=360x640:r=30:d=20" -pix_fmt yuv420p "$BRAINROT_HOME/clips/$color.mp4"
+done
 trap '"$root/plugin/bin/brainrot" off' EXIT
 
 # mpv запускается через обёртку с журналом: если он упадёт, будет видно почему.

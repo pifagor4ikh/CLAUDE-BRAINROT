@@ -158,7 +158,7 @@ pub fn run(first: &Message) -> Result<()> {
         };
 
         let config = Config::load();
-        let clips = library(config.count);
+        let clips = library();
         if clips.is_empty() {
             return Err("нет роликов; добавь их командой `brainrot add`".into());
         }
