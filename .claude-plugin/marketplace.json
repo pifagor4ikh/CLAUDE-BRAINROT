@@ -1,0 +1,12 @@
+{
+  "name": "claude-brainrot",
+  "description": "Видосы на экране, пока Claude работает",
+  "owner": { "name": "pifagor4ikh" },
+  "plugins": [
+    {
+      "name": "brainrot",
+      "source": "./plugin",
+      "description": "Subway Surfers, мыло и мойка ковров, пока Claude работает. Windows, Linux, macOS."
+    }
+  ]
+}

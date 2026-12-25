@@ -1,7 +1,0 @@
-{
-  "dependencies": {
-    "@modelcontextprotocol/ext-apps": "1.0.1",
-    "@modelcontextprotocol/sdk": "1.29.0",
-    "zod": "3.25.76"
-  }
-}

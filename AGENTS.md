@@ -52,15 +52,12 @@
 
 ## Текущее состояние
 
-- Проект Claude Brainrot, репозиторий `pifagor4ikh/CLAUDE-BRAINROT`, текущая рабочая папка `E:\ADHD`.
-- Две независимые реализации и два релизных пакета для Claude Code и Codex. Цель — три видео внутри окна хоста, по возможности слева, справа и снизу от чата. При ограничениях проверить одну встроенную панель с тремя видео. Внешнее окно требует отдельного согласования.
-- Phase 0 открыта. Проверить поддерживаемые UI и действия на установленных хостах. После каждого этапа обновить `ROADMAP.md`, показать доказательства и остановиться до следующей команды. Прежний Electron bootstrap описан в `docs/PHASE1-BOOTSTRAP.md`.
-- Перед интеграциями читать `brainrot-integration-research`, перед медиа — `brainrot-media-workflow`, перед проверками — `brainrot-plugin-verification`. Создавать и проверять новый skill только для повторяемой задачи без подходящего навыка.
-- Навыки редактировать в `skills/`, затем синхронизировать `python -B scripts/sync_skills.py`. Discovery copies не редактировать вручную.
-- Проверки skills: `python -B scripts/sync_skills.py --check` и `python -B -m unittest discover -s tests -v`. Проверки существующего Electron bootstrap описаны в его отчёте и остаются в CI.
-- Не выдумывать API и не модифицировать файлы хоста. Playback и controls работают без LLM. MCP допустим только при доказанной необходимости для встроенной поверхности. Фоновый сервис вне плана.
-- Для автозагрузки проверять права на каждый ролик и допустимый способ доставки. При отсутствии источника предусмотреть импорт разрешённых локальных файлов.
+- Один плагин для Claude Code и Codex в `plugin/`: хуки запускают `plugin/bin/brainrot.exe` (Rust, исходники в `src/`). Модель в работе не участвует. Прежние прототипы на Electron и MCP удалены, остались в истории git.
+- Общая логика в `src/`, платформы в `src/windows` (Media Foundation, окошки следуют за окном агента) и `src/unix` (процессы mpv по краям экрана, только стандартная библиотека). Встроить видео в само приложение хост не позволяет.
+- `plugin/bin/brainrot` — sh-запускалка для Linux и macOS, на Windows то же имя разрешается в `brainrot.exe`. В Git Bash эти имена неотличимы: файл `brainrot` менять через Python или редактор, не через `>`.
+- Проверки: `cargo test`, `claude plugin validate plugin`, `brainrot demo`. После изменения кода обновить все бинарники в `plugin/bin/` (exe и `python scripts/build_unix.py`) — плагин ставится с готовыми. В git у файлов без `.exe` нужен бит исполнения. Живая проверка Linux/macOS — `scripts/smoke.sh`.
+- `plugin/hooks/hooks.json` общий: Claude Code берёт `command` + `args`, Codex на Windows — `commandWindows` (PowerShell). Не добавлять событие `Interrupt`: Claude Code 2.1.212 из-за него отвергает весь файл. Прерывание ловится по журналу сессии.
+- Плеер запускать только без наследования дескрипторов (`CreateProcessW`), иначе Codex ждёт хук до таймаута.
+- Фрагментированный MP4 (так отдаёт YouTube) грузит в Media Foundation целое ядро, поэтому `brainrot add` перепаковывает его через ffmpeg.
+- Данные пользователя: `~/.brainrot`, не AppData. В репозиторий скачанные ролики не класть.
 - GitHub Actions: обязательный `Windows checks`. Изменения в `main` проходят через PR с актуальной базой и успешным CI. Squash automerge разрешён.
-- Задача #14: runtime-проверка Codex заблокирована, issue открыт; промежуточный отчёт — `docs/research/codex-phase0-issue14.md`. Пакет `26.1027.6604.0`, Windows 24H2 `26100.9711`. Провайдер MCP Apps и stdio smoke не подтверждают встроенное видео; Phase 1 Codex не открыта.
-
-- Задача #7: одобренный каталог — `docs/starter-clips.json`, права и fallback — `docs/STARTER-MEDIA.md`. Проверка: `node --test tests/starter-clips.test.mjs tests/download-clips.test.mjs`. Непокрытые категории требуют разрешённого локального импорта; первая загрузка из плагина остаётся в #8.
