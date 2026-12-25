@@ -39,3 +39,21 @@ jobs:
             brew install mpv
             sh scripts/smoke.sh
           fi
+      - name: Diagnose mpv on macOS
+        if: failure() && runner.os == 'macOS'
+        run: |
+          echo "== processes"; ps axww -o pid,stat,command | grep -i '[m]pv' | cut -c1-200 || true
+          echo "== crash reports"; ls -la ~/Library/Logs/DiagnosticReports | tail -8
+          f=$(ls -t ~/Library/Logs/DiagnosticReports/mpv* 2>/dev/null | head -1)
+          if [ -n "$f" ]; then tail -n +2 "$f" | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin); print(d.get('exception'), d.get('termination'), d.get('asi'))
+          t=d['threads'][d.get('faultingThread',0)]
+          for x in t['frames'][:25]: print(' ', d['usedImages'][x['imageIndex']].get('name'), x.get('symbol'))"; fi
+          clip=$(ls plugin/clips/*.mp4 | head -1)
+          i=0
+          for o in "" "--vo=gpu" "--vo=gpu --gpu-api=opengl" "--gpu-context=macvk --vo=gpu-next" "--hwdec=no" "--no-config --hwdec=no --vo=gpu --gpu-api=opengl"; do
+            i=$((i+1))
+            ( mpv $o --length=6 --really-quiet "$clip"; echo "exit $? [$o]" ) >"$RUNNER_TEMP/v$i" 2>&1 &
+          done
+          sleep 25; pkill -9 mpv || true; sleep 1; cat "$RUNNER_TEMP"/v*
