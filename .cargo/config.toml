@@ -1,0 +1,3 @@
+# Статический CRT: exe работает на чистой Windows без VC++ Redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

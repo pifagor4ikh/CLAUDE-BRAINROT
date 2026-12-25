@@ -1,0 +1,10 @@
+{
+  "name": "brainrot",
+  "version": "1.0.0",
+  "description": "Видосы на экране, пока ИИ-агент работает. Windows и Linux.",
+  "author": {
+    "name": "pifagor4ikh"
+  },
+  "repository": "https://github.com/pifagor4ikh/CLAUDE-BRAINROT",
+  "license": "MIT"
+}

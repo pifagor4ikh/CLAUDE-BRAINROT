@@ -1,0 +1,4 @@
+# sh не понимает CRLF
+*.sh text eol=lf
+plugin/bin/brainrot text eol=lf
+*.rgba binary

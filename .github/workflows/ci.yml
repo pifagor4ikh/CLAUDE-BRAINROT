@@ -15,47 +15,18 @@ jobs:
     name: Windows checks
     runs-on: windows-2025
     timeout-minutes: 15
-    defaults:
-      run:
-        shell: pwsh
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/cache@v4
-        with:
-          path: |
-            .TMP/npm-cache
-            .TMP/electron-cache
-            .TMP/tooling
-          key: windows-deps-${{ hashFiles('package-lock.json', 'scripts/setup.ps1', '.node-version') }}
-      - name: Install locked dependencies
-        run: ./scripts/setup.ps1
-      - name: Typecheck
-        run: node scripts/tasks.mjs typecheck
-      - name: Build
-        run: node scripts/tasks.mjs build
-      - name: Unit tests
-        run: node --test tests/runtime.test.mjs
-      - name: Approved starter catalog
-        run: node --test tests/starter-clips.test.mjs tests/download-clips.test.mjs
-      - name: Real Electron window smoke test
-        run: node scripts/tasks.mjs smoke
-      - name: Skill discovery
-        run: python -B scripts/sync_skills.py --check
-      - name: Skill tests
-        run: python -B -m unittest discover -s tests -v
-      - name: Check tracked files stayed unchanged
-        run: git diff --exit-code
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: windows-desktop-evidence
-          path: |
-            .TMP/brainrot/smoke.*
-            .TMP/brainrot/logs
-          retention-days: 7
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+  linux:
+    name: Linux checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+      - name: Smoke test of the shipped binary
+        run: |
+          sudo apt-get update && sudo apt-get install -y mpv xvfb
+          xvfb-run -a sh scripts/smoke.sh

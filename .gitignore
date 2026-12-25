@@ -16,11 +16,11 @@ Desktop.ini
 .TMP/
 __pycache__/
 *.py[cod]
-node_modules/
-# Local media belongs in .TMP. The reviewed starter set is versioned.
+# В репозитории только ролики, поставляемые с плагином.
 *.mp4
 *.webm
-!/media/starter/*.webm
+!/plugin/clips/*.mp4
+!/plugin/special/*.mp4
 *.mov
 *.mkv
 *.avi
@@ -28,3 +28,10 @@ node_modules/
 *.tmp
 *.swp
 *~
+
+# Rust
+/target/
+
+# Локальное подключение хуков
+.claude/settings.local.json
+.codex/

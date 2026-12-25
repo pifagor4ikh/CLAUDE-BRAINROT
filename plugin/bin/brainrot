@@ -1,0 +1,11 @@
+#!/bin/sh
+# Linux. На Windows хуки запускают brainrot.exe из этой же папки.
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "$(uname -s)-$(uname -m)" in
+Linux-x86_64) name=linux-x86_64 ;;
+Linux-aarch64 | Linux-arm64) name=linux-arm64 ;;
+*) echo "brainrot: $(uname -sm) не поддерживается" >&2; exit 0 ;;
+esac
+# Codex не передаёт аргументы из hooks.json: без них и с каналом на входе это хук.
+[ $# -eq 0 ] && [ ! -t 0 ] && set -- hook
+exec "$dir/brainrot-$name" "$@"
