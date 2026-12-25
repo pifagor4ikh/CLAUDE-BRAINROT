@@ -54,16 +54,29 @@ Codex запускает хуки только после ручного под�
 
 ## Свои видосы
 
-В комплекте пять спокойных роликов. Свои лежат в `.brainrot/clips` в домашней папке; как только их хватает на все места, встроенные больше не показываются.
+В самом плагине видео нет, их ставит одна команда. Напиши в чат Claude Code или Codex:
+
+```text
+brainrot add
+```
+
+Она скачает с YouTube подборку на 133 ролика (около 330 МБ): Subway Surfers, мыло, ковры, пресс, Dota, Minecraft, мемы, сериалы, нейрослоп. Токены не тратятся, качается в фоне. Та же команда ещё раз покажет прогресс, а если загрузка прервалась — докачает остальное. Ролики, удалённые с YouTube, пропускаются.
+
+Нужен свежий [yt-dlp](https://github.com/yt-dlp/yt-dlp) и ffmpeg. На Windows это одна установка, после неё перезапусти приложение:
 
 ```powershell
-brainrot add                              # набор: Subway Surfers, паркур, мыло, ковры, пресс, животные
+winget install yt-dlp.yt-dlp
+```
+
+В терминале можно добавить и своё, ролики лежат в `.brainrot/clips` в домашней папке:
+
+```powershell
 brainrot add "slime asmr"                 # тема (YouTube Shorts)
 brainrot add https://www.tiktok.com/...   # ссылка на ролик или профиль
 brainrot add C:\video.mp4                 # файл
 ```
 
-Казино, ставки, скримеры и хорроры `brainrot add` пропускает, когда ищет по теме. Для скачивания нужны свежий [yt-dlp](https://github.com/yt-dlp/yt-dlp) и ffmpeg. Скачанное остаётся на твоём компьютере, права на ролики — у их авторов.
+Казино, ставки, скримеры и хорроры пропускаются, когда ищешь по теме. Скачанное остаётся на твоём компьютере, права на ролики — у их авторов.
 
 Программа `brainrot` лежит в папке плагина `bin`. Остальные команды: `brainrot demo`, `brainrot config count=2`, `brainrot config reset`. Для любого другого агента: `brainrot start <id>` и `brainrot stop <id>`.
 
@@ -77,4 +90,4 @@ Copy-Item target\release\brainrot.exe plugin\bin\
 
 Бинарники для Linux собираются с любой системы: `pip install cargo-zigbuild ziglang`, затем `python scripts/build_unix.py`. Живая проверка: `sh scripts/smoke.sh`.
 
-Код — MIT. Лицензии встроенных роликов — в [plugin/clips](plugin/clips/README.md).
+Код — MIT.

@@ -27,7 +27,7 @@ brainrot — видосы на экране, пока ИИ-агент работ
 
   brainrot demo                  показать плеер (закрыть: правый клик)
   brainrot demo <гость>          сразу позвать гостя: chewbacca, catbunny
-  brainrot add                   скачать набор: Subway Surfers, мыло, ковры, паркур...
+  brainrot add                   скачать подборку: Subway Surfers, мыло, мемы, кино... Повтор докачает
   brainrot add <что угодно>...   ссылка (TikTok, YouTube...), файл или тема
   brainrot on | off              включить или выключить
   brainrot config [ключ=знач]    count=1..6, muted=true|false, reset

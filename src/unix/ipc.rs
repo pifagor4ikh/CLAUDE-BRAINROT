@@ -32,9 +32,14 @@ pub fn start(message: &Message) {
     if send(message) {
         return;
     }
+    launch(&["play", &message.verb, &message.session, &message.transcript, "0"]);
+}
+
+/// Запускает ещё один `brainrot`, который переживёт хук.
+pub fn launch(args: &[&str]) {
     let Ok(exe) = std::env::current_exe() else { return };
     let _ = Command::new(exe)
-        .args(["play", &message.verb, &message.session, &message.transcript, "0"])
+        .args(args)
         // Каналы хука не наследуем, иначе агент ждал бы их закрытия; группа своя, чтобы
         // Ctrl+C в терминале агента не убивал плеер.
         .stdin(Stdio::null())

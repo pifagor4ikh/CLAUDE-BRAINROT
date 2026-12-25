@@ -6,22 +6,18 @@ use crate::{
 };
 use std::{
     fs,
-    io::{self, Read, Seek},
+    io::{self, BufRead, BufReader, Read, Seek},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
+    sync::mpsc::channel,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 const EXTENSIONS: [&str; 6] = ["mp4", "m4v", "mov", "webm", "mkv", "avi"];
-/// По хештегам игр попадаются люди в реале, поэтому геймплей ищем обычным поиском.
-const DEFAULT_TOPICS: [&str; 6] = [
-    "ytsearch8:subway surfers gameplay vertical no copyright",
-    "ytsearch8:minecraft parkour gameplay vertical no copyright",
-    "soap cutting",
-    "carpet cleaning",
-    "hydraulic press",
-    "funny animals",
-];
+/// Подборка, которую ставит `brainrot add` без аргументов.
+const PACK: &str = include_str!("pack.txt");
+/// Больше потоков YouTube может принять за бота.
+const WORKERS: usize = 4;
 
 const GUEST_PERCENT: u64 = 5;
 /// Такое в подборки не берём. Действует на темы и поиск; прямую ссылку человек выбрал сам.
@@ -31,16 +27,8 @@ fn user_dir() -> PathBuf {
     home().join("clips")
 }
 
-/// Свои ролики вытесняют встроенные, как только их хватает на все слоты.
-pub fn library(slots: usize) -> Vec<PathBuf> {
-    let mut found = list(&user_dir());
-    if found.len() < slots
-        && let Ok(exe) = std::env::current_exe()
-        && let Some(root) = exe.parent().and_then(Path::parent)
-    {
-        found.extend(list(&root.join("clips")));
-    }
-    found
+pub fn library() -> Vec<PathBuf> {
+    list(&user_dir())
 }
 
 /// Гости (Чубака, котокролик), которые иногда заглядывают и рассыпаются, как от щелчка Таноса.
@@ -83,12 +71,97 @@ fn is_video(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
+/// Чего не хватает из подборки. ID — конец имени файла, перед ним может стоять тема.
+pub fn missing() -> Vec<&'static str> {
+    let have = library();
+    let stems: Vec<_> = have.iter().filter_map(|path| path.file_stem()?.to_str()).collect();
+    pack().filter(|id| !stems.iter().any(|stem| stem.ends_with(id))).collect()
+}
+
+pub fn pack() -> impl Iterator<Item = &'static str> {
+    PACK.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#'))
+}
+
+/// Идёт ли загрузка прямо сейчас.
+pub fn adding() -> bool {
+    fs::File::open(home().join("add.lock")).is_ok_and(|lock| lock.try_lock().is_err())
+}
+
+const UPDATE: &str = if cfg!(windows) {
+    "обнови yt-dlp: `winget install yt-dlp.yt-dlp`, а если ставил через pip — `pip install -U yt-dlp`"
+} else {
+    "обнови yt-dlp: `yt-dlp -U` или `pipx upgrade yt-dlp`"
+};
+
+/// Проверяет yt-dlp заранее, чтобы сразу сказать человеку, что поставить.
+pub fn check_downloader() -> Result<()> {
+    let Some(output) = Command::new("yt-dlp").arg("--version").stdin(Stdio::null()).output().ok().filter(|o| o.status.success())
+    else {
+        return Err(if cfg!(windows) {
+            "нужен yt-dlp: выполни `winget install yt-dlp.yt-dlp`, перезапусти приложение и повтори".into()
+        } else {
+            "нужны свежий yt-dlp и ffmpeg: https://github.com/yt-dlp/yt-dlp/wiki/Installation".into()
+        });
+    };
+    let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let days = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs() / 86_400);
+    if is_outdated(&version, days) {
+        return Err(format!("yt-dlp {version} слишком старый, YouTube его не пускает; {UPDATE}").into());
+    }
+    Ok(())
+}
+
+/// Версия yt-dlp — это дата. YouTube регулярно ломает старые, полгода — уже много.
+fn is_outdated(version: &str, today: u64) -> bool {
+    let mut parts = version.split('.').map_while(|part| part.parse::<u64>().ok());
+    let (Some(year), Some(month)) = (parts.next(), parts.next()) else { return false };
+    let released = year.saturating_sub(1970) * 365 + month * 30;
+    today > released + 200
+}
+
+/// Чем кончилась прошлая загрузка, если неудачей: из фона иначе не сказать.
+pub fn last_failure() -> Option<String> {
+    fs::read_to_string(home().join("add.failed")).ok()
+}
+
 pub fn add(items: &[&str]) -> Result<()> {
+    let report = home().join("add.failed");
+    let result = try_add(items);
+    match &result {
+        Ok(()) => drop(fs::remove_file(report)),
+        Err(error) => drop(fs::write(report, error.to_string())),
+    }
+    result
+}
+
+fn try_add(items: &[&str]) -> Result<()> {
     let dir = user_dir();
     fs::create_dir_all(&dir)?;
-    let before = list(&dir).len();
+    // Вторая загрузка поверх первой испортила бы недокачанные файлы.
+    let lock = fs::File::create(home().join("add.lock"))?;
+    if lock.try_lock().is_err() {
+        return Err("загрузка уже идёт".into());
+    }
+    // Качаем рядом: в библиотеку попадают только целые и готовые ролики.
+    let staging = home().join("new");
+    fs::create_dir_all(&staging)?;
+    settle(&staging, &dir);
+
+    let before = library().len();
     let mut failed = false;
-    for item in if items.is_empty() { &DEFAULT_TOPICS[..] } else { items } {
+    if items.is_empty() {
+        failed = !missing().is_empty();
+        if failed {
+            check_downloader()?;
+            add_pack(&staging, &dir)?;
+        }
+        let left = missing().len();
+        if left > 0 {
+            println!("Не скачалось: {left}. Удалённые ролики пропускаем, остальные докачает повторный запуск.");
+            println!("Подробности: {}", home().join("add.log").display());
+        }
+    }
+    for item in items {
         let path = Path::new(item);
         if path.is_file() {
             if !is_video(path) {
@@ -100,31 +173,96 @@ pub fn add(items: &[&str]) -> Result<()> {
             }
         } else {
             println!("== {item}");
-            failed |= !download(item, &dir)?;
+            check_downloader()?;
+            failed |= !download(item, &staging)?;
+            settle(&staging, &dir);
         }
     }
-    let mut fragmented: Vec<_> = list(&dir).into_iter().filter(|path| is_fragmented(path).unwrap_or(false)).collect();
-    fragmented.retain(|path| !remux(path));
-    if cfg!(windows) && !fragmented.is_empty() {
-        println!("Роликов в тяжёлом для Windows формате: {}. Поставь ffmpeg и повтори, иначе они", fragmented.len());
-        println!("будут занимать целое ядро процессора: https://ffmpeg.org/download.html");
+    let heavy = library().iter().filter(|path| is_fragmented(path).unwrap_or(false) && !remux(path, path)).count();
+    if cfg!(windows) && heavy > 0 {
+        println!("Роликов в тяжёлом для Windows формате: {heavy}. Поставь ffmpeg и повтори, иначе они");
+        println!("будут занимать целое ядро процессора: `winget install yt-dlp.FFmpeg`");
     }
-    let all = list(&dir).len();
-    println!("Новых роликов: {}, всего своих: {all}. Папка: {}", all.saturating_sub(before), dir.display());
+    let all = library().len();
+    println!("Новых роликов: {}, всего: {all}. Папка: {}", all.saturating_sub(before), dir.display());
     if failed && all == before {
-        return Err("ничего не скачалось; попробуй обновить yt-dlp или дать другую ссылку".into());
+        return Err(format!("ничего не скачалось; проверь интернет и {UPDATE}").into());
     }
     Ok(())
 }
 
-fn download(item: &str, dir: &Path) -> Result<bool> {
+/// Ставит подборку. Второй проход добирает то, что сорвалось из-за сети.
+fn add_pack(staging: &Path, dir: &Path) -> Result<()> {
+    let total = pack().count();
+    let log = fs::File::create(home().join("add.log"))?;
+    for _ in 0..2 {
+        let wanted = missing();
+        let (done, finished) = channel();
+        let mut workers = Vec::new();
+        for part in wanted.chunks(wanted.len().div_ceil(WORKERS).max(1)) {
+            let mut child = downloader(staging)
+                .args(["--print", "after_move:id", "--"])
+                .args(part.iter().map(|id| format!("https://www.youtube.com/watch?v={id}")))
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(log.try_clone()?)
+                .spawn()?;
+            if let Some(output) = child.stdout.take() {
+                let done = done.clone();
+                std::thread::spawn(move || {
+                    for _ in BufReader::new(output).lines().map_while(io::Result::ok) {
+                        let _ = done.send(());
+                    }
+                });
+            }
+            workers.push(child);
+        }
+        drop(done);
+        for () in finished {
+            settle(staging, dir);
+            println!("[{}/{total}]", total - missing().len());
+        }
+        for mut worker in workers {
+            let _ = worker.wait();
+        }
+        settle(staging, dir);
+        // Не вышло ни одного — дело не в случайном сбое, повтор не поможет.
+        if missing().is_empty() || missing().len() == wanted.len() {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Переносит скачанное в библиотеку, по пути переделывая в обычный MP4.
+fn settle(staging: &Path, dir: &Path) {
+    for path in list(staging) {
+        let Some(name) = path.file_name() else { continue };
+        let target = dir.join(name);
+        if is_fragmented(&path).unwrap_or(false) && remux(&path, &target) {
+            let _ = fs::remove_file(&path);
+        } else {
+            let _ = fs::rename(&path, &target);
+        }
+    }
+}
+
+fn downloader(staging: &Path) -> Command {
     let mut command = Command::new("yt-dlp");
-    // H.264 одним файлом: Windows играет его из коробки, ffmpeg не нужен.
+    // H.264 одним файлом: Windows играет его из коробки. Личные настройки yt-dlp не читаем:
+    // они могут поменять имена и формат.
     command
-        .args(["-f", "18/b[vcodec^=avc1][height<=1280]/b[vcodec^=h264][height<=1920]/bv[vcodec^=avc1][height<=900]"])
+        .args(["--ignore-config", "-f"])
+        .arg("18/b[vcodec^=avc1][height<=1280]/b[vcodec^=h264][height<=1920]/bv[vcodec^=avc1][height<=900]")
         .args(["--max-filesize", "80M", "--restrict-filenames", "--no-mtime", "--ignore-errors", "--no-warnings"])
-        .args(["--quiet", "--progress", "-o", "%(id)s.%(ext)s", "-P"])
-        .arg(dir);
+        .args(["--retries", "5", "--socket-timeout", "20", "-o", "%(id)s.%(ext)s", "-P"])
+        .arg(staging);
+    command
+}
+
+fn download(item: &str, staging: &Path) -> Result<bool> {
+    let mut command = downloader(staging);
+    command.args(["--quiet", "--progress"]);
     let target = if item.starts_with("https://") || item.starts_with("http://") {
         command.args(["--playlist-items", "1:10"]);
         item.to_string()
@@ -135,11 +273,7 @@ fn download(item: &str, dir: &Path) -> Result<bool> {
         command.args(["--playlist-items", "1:5", "--match-filters", &clean()]);
         shorts_url(item)
     };
-    let status = command.arg("--").arg(target).status().map_err(|error| match error.kind() {
-        std::io::ErrorKind::NotFound => "для скачивания нужен yt-dlp: https://github.com/yt-dlp/yt-dlp#installation".to_string(),
-        _ => error.to_string(),
-    })?;
-    Ok(status.success())
+    Ok(command.arg("--").arg(target).status()?.success())
 }
 
 /// Условие yt-dlp: в названии и описании нет запрещённых тем.
@@ -174,16 +308,17 @@ fn is_fragmented(path: &Path) -> io::Result<bool> {
 }
 
 /// Перекладывает потоки в обычный MP4 без перекодирования.
-fn remux(path: &Path) -> bool {
-    let temporary = path.with_extension("part");
+fn remux(path: &Path, target: &Path) -> bool {
+    let temporary = target.with_extension("part");
     let done = Command::new("ffmpeg")
         .args(["-v", "error", "-nostdin", "-y", "-i"])
         .arg(path)
         .args(["-c", "copy", "-movflags", "+faststart", "-f", "mp4"])
         .arg(&temporary)
+        .stderr(Stdio::null())
         .status()
         .is_ok_and(|status| status.success())
-        && fs::rename(&temporary, path).is_ok();
+        && fs::rename(&temporary, target).is_ok();
     if !done {
         let _ = fs::remove_file(temporary);
     }
@@ -293,6 +428,25 @@ mod tests {
             assert!((800..1150).contains(&times), "{guest:?}: {times}");
         }
         assert_eq!(Guests(vec![]).roll(&mut random), None);
+    }
+
+    #[test]
+    fn pack_is_a_clean_list_of_ids() {
+        let ids: Vec<_> = pack().collect();
+        assert!(ids.len() > 100);
+        for (i, id) in ids.iter().enumerate() {
+            assert!(id.len() == 11 && id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)), "{id}");
+            assert!(!ids[..i].contains(id), "повтор: {id}");
+        }
+    }
+
+    #[test]
+    fn old_downloader_is_rejected() {
+        let today = 20_813; // 26 декабря 2026
+        assert!(is_outdated("2025.06.30", today));
+        assert!(!is_outdated("2026.12.12", today));
+        assert!(!is_outdated("2026.08.01.232703", today));
+        assert!(!is_outdated("nightly", today));
     }
 
     #[test]
