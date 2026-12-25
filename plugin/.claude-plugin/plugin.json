@@ -1,7 +1,7 @@
 {
   "name": "brainrot",
   "version": "1.0.0",
-  "description": "Видосы на экране, пока ИИ-агент работает. Windows, Linux, macOS.",
+  "description": "Видосы на экране, пока ИИ-агент работает. Windows и Linux.",
   "author": {
     "name": "pifagor4ikh"
   },

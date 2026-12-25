@@ -54,8 +54,9 @@
 
 - Один плагин для Claude Code и Codex в `plugin/`: хуки запускают `plugin/bin/brainrot.exe` (Rust, исходники в `src/`). Модель в работе не участвует. Прежние прототипы на Electron и MCP удалены, остались в истории git.
 - Общая логика в `src/`, платформы в `src/windows` (Media Foundation, окошки следуют за окном агента) и `src/unix` (процессы mpv по краям экрана, только стандартная библиотека). Встроить видео в само приложение хост не позволяет.
-- `plugin/bin/brainrot` — sh-запускалка для Linux и macOS, на Windows то же имя разрешается в `brainrot.exe`. В Git Bash эти имена неотличимы: файл `brainrot` менять через Python или редактор, не через `>`.
-- Проверки: `cargo test`, `claude plugin validate plugin`, `brainrot demo`. После изменения кода обновить все бинарники в `plugin/bin/` (exe и `python scripts/build_unix.py`) — плагин ставится с готовыми. В git у файлов без `.exe` нужен бит исполнения. Живая проверка Linux/macOS — `scripts/smoke.sh`.
+- `plugin/bin/brainrot` — sh-запускалка для Linux, на Windows то же имя разрешается в `brainrot.exe`. В Git Bash эти имена неотличимы: файл `brainrot` менять через Python или редактор, не через `>`.
+- Проверки: `cargo test`, `claude plugin validate plugin`, `brainrot demo`. После изменения кода обновить все бинарники в `plugin/bin/` (exe и `python scripts/build_unix.py`) — плагин ставится с готовыми. В git у файлов без `.exe` нужен бит исполнения. Живая проверка Linux — `scripts/smoke.sh`.
+- macOS пока не поддерживается: на раннере GitHub (macos-15) mpv 0.42 падает с segfault даже без нашего кода. Возвращать только с проверкой на настоящем Mac.
 - `plugin/hooks/hooks.json` общий: Claude Code берёт `command` + `args`, Codex на Windows — `commandWindows` (PowerShell). Не добавлять событие `Interrupt`: Claude Code 2.1.212 из-за него отвергает весь файл. Прерывание ловится по журналу сессии.
 - Плеер запускать только без наследования дескрипторов (`CreateProcessW`), иначе Codex ждёт хук до таймаута.
 - Фрагментированный MP4 (так отдаёт YouTube) грузит в Media Foundation целое ядро, поэтому `brainrot add` перепаковывает его через ffmpeg.

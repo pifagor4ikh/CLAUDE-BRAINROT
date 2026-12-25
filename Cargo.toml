@@ -5,7 +5,7 @@ edition = "2024"
 license = "MIT"
 description = "Satisfying videos on screen while your AI agent is working"
 
-# На Linux и macOS зависимостей нет, только стандартная библиотека.
+# На Linux зависимостей нет, только стандартная библиотека.
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62.2" # нужен макросу #[implement] из windows
 

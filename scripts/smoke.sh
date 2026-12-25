@@ -1,5 +1,5 @@
 #!/bin/sh
-# Живая проверка плеера на Linux и macOS: события хуков -> окна mpv.
+# Живая проверка плеера на Linux: события хуков -> окна mpv.
 # На Linux без экрана: xvfb-run -a sh scripts/smoke.sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

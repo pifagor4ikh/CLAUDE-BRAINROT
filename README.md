@@ -10,7 +10,6 @@
 | --- | --- | --- |
 | Windows 10/11 | встроенный Media Foundation, ставить ничего не надо | в окне агента, двигаются и сворачиваются вместе с ним |
 | Linux (x86_64, arm64) | [mpv](https://mpv.io): `sudo apt install mpv` | по краям экрана |
-| macOS (Apple Silicon, Intel) | [mpv](https://mpv.io): `brew install mpv` | по краям экрана |
 
 В Wayland нужен XWayland (обычно уже есть). Запомнить место после перетаскивания пока умеет только Windows-версия.
 
@@ -51,7 +50,7 @@ Codex запускает хуки только после ручного под�
 | правая кнопка | убрать до следующей задачи |
 | написать агенту `brainrot off` / `brainrot on` | выключить / включить, без траты токенов |
 
-Когда агент ждёт разрешения или ответа, ролики прячутся: пора посмотреть в чат. Они вернутся, когда разрешённая команда закончится. После каждого закончившегося ролика может выскочить гость: Чубака или котокролик, у каждого шанс 5%. Он летает от края к краю, как логотип DVD, и рассыпается в пыль, как от щелчка Таноса. На Linux и macOS гость стоит посередине: mpv не умеет двигать своё окно. Позвать сразу: `brainrot demo chewbacca`, `brainrot demo catbunny`. Добавить своего: `python scripts/guest.py картинка.png имя` (нужны numpy, Pillow и ffmpeg).
+Когда агент ждёт разрешения или ответа, ролики прячутся: пора посмотреть в чат. Они вернутся, когда разрешённая команда закончится. После каждого закончившегося ролика может выскочить гость: Чубака или котокролик, у каждого шанс 5%. Он летает от края к краю, как логотип DVD, и рассыпается в пыль, как от щелчка Таноса. На Linux гость стоит посередине: mpv не умеет двигать своё окно. Позвать сразу: `brainrot demo chewbacca`, `brainrot demo catbunny`. Добавить своего: `python scripts/guest.py картинка.png имя` (нужны numpy, Pillow и ffmpeg).
 
 ## Свои видосы
 
@@ -76,6 +75,6 @@ cargo build --release
 Copy-Item target\release\brainrot.exe plugin\bin\
 ```
 
-Бинарники для Linux и macOS собираются с любой системы: `pip install cargo-zigbuild ziglang`, затем `python scripts/build_unix.py`. Живая проверка: `sh scripts/smoke.sh`.
+Бинарники для Linux собираются с любой системы: `pip install cargo-zigbuild ziglang`, затем `python scripts/build_unix.py`. Живая проверка: `sh scripts/smoke.sh`.
 
 Код — MIT. Лицензии встроенных роликов — в [plugin/clips](plugin/clips/README.md).

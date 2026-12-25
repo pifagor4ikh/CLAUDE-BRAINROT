@@ -74,7 +74,7 @@ pub fn run(first: &Message) -> Result<()> {
         return Err("нет роликов; добавь их командой `brainrot add`".into());
     }
     if Command::new("mpv").arg("--version").stdout(Stdio::null()).status().is_err() {
-        return Err("нужен mpv: `brew install mpv` или `sudo apt install mpv`".into());
+        return Err("нужен mpv: `sudo apt install mpv`".into());
     }
     fs::create_dir_all(mpv_dir())?;
     fs::write(mpv_dir().join("input.conf"), INPUT)?;
